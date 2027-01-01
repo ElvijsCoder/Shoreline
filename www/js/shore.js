@@ -4,6 +4,7 @@
 // Full frame rate only while something moves; slow ambient waves otherwise; nothing while
 // hidden; all of it off under reduced motion.
 import { reduceMotion, state } from "./state.js";
+import { covered } from "./sheets.js";
 
 const canvas = document.getElementById("shore");
 const x = canvas.getContext("2d");
@@ -83,7 +84,7 @@ function step() {
 
 function loop() {
   raf = 0;
-  if (document.hidden) return;
+  if (document.hidden || covered()) return; // nothing to see, save the battery
   tilt += (tiltTarget - tilt) * 0.06;
   const moving = Math.abs(target - tide) > 0.0005 || surge > 0.0005 || Math.abs(tiltTarget - tilt) > 0.002
     || wave >= 0 || foam.length > 0;
@@ -102,6 +103,7 @@ const start = () => { if (!reduceMotion && !raf) raf = requestAnimationFrame(loo
 
 export function initShore() {
   addEventListener("resize", resize);
+  addEventListener("uncovered", start);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
   if (!reduceMotion) {
     addEventListener("deviceorientation", (e) => {

@@ -118,3 +118,22 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22p
 body.launch main { opacity: 0; transform: translateY(10px); }
 main { transition: opacity .7s ease .55s, transform .7s ease .55s; }
 @media (prefers-reduced-motion: reduce) { main { transition: none; } }
+
+/* Sheets rise like a tide and drain away */
+.sheet { animation: rise .3s cubic-bezier(.3, .7, .3, 1); }
+.sheet.leaving { animation: sink .22s ease-in forwards; pointer-events: none; }
+@keyframes rise { from { transform: translateY(14%); opacity: 0; } }
+@keyframes sink { to { transform: translateY(14%); opacity: 0; } }
+
+/* Hold to clear: the button fills while you hold */
+#undo { position: relative; overflow: hidden; }
+#undo::after { content: ""; position: absolute; inset: 0; background: #f3f3ef2e; transform: scaleX(0); transform-origin: left; pointer-events: none; }
+#undo.holding::after { transform: scaleX(1); transition: transform .7s linear; }
+
+/* History: columns fill from the bottom, months can be browsed */
+#chart .grow { animation: grow .25s backwards; }
+@keyframes grow { from { fill: #1f1f1f; } }
+.month { display: flex; align-items: center; justify-content: space-between; }
+.month b { font-size: 20px; }
+
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet.leaving, #chart .grow { animation: none; } }

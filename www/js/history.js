@@ -8,6 +8,7 @@ import { haptic } from "./feedback.js";
 
 const NS = "http://www.w3.org/2000/svg";
 let range = "w";
+let monthsBack = 0; // calendar: 0 = this month
 let openDay = null;
 
 const mk = (svg, tag, attrs) => {
@@ -17,7 +18,8 @@ const mk = (svg, tag, attrs) => {
   return e;
 };
 
-function drawHistory() {
+/** [grow] fills the chart columns from the bottom: on opening and switching range only. */
+function drawHistory(grow = false) {
   const H = state.hist;
   const s = streak(H, state.today, dayBefore), best = bestStreak(H);
   $("#streak").textContent = s;
@@ -34,7 +36,10 @@ function drawHistory() {
   days.forEach((k, i) => {
     const v = vals[i], filled = Math.round(((v ? v.e : 0) / max) * rows), cx = cw * i + cw / 2;
     const g = mk(chart, "g", { role: "button", tabindex: 0, "aria-label": `${k}: ${v ? v.e : 0} ml` });
-    for (let j = 0; j < rows; j++) mk(g, "circle", { cx, cy: 176 - j * (160 / rows), r, fill: j < filled ? "#f3f3ef" : "#1f1f1f" });
+    for (let j = 0; j < rows; j++) {
+      const dot = mk(g, "circle", { cx, cy: 176 - j * (160 / rows), r, fill: j < filled ? "#f3f3ef" : "#1f1f1f" });
+      if (grow && j < filled) { dot.classList.add("grow"); dot.style.animationDelay = `${150 + j * 18 + i * (n === 7 ? 30 : 8)}ms`; }
+    }
     mk(g, "rect", { x: cw * i, y: 0, width: cw, height: 205, fill: "transparent" });
     g.onclick = () => showDay(k);
     if (n === 7) mk(chart, "text", { x: cx, y: 200, "text-anchor": "middle", "font-size": 11, fill: "#8d8d88" })
@@ -48,9 +53,13 @@ function drawHistory() {
     : "No data yet. Your history builds up from today.";
 
   // Month calendar
-  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const now = new Date(), shown = new Date(now.getFullYear(), now.getMonth() - monthsBack, 1);
+  const y = shown.getFullYear(), m = shown.getMonth();
   const offset = (new Date(y, m, 1).getDay() + 6) % 7, dim = new Date(y, m + 1, 0).getDate(), cl = 360 / 7;
-  $("#monthName").textContent = now.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const first = Object.keys(H).sort()[0] || state.today;
+  $("#monthPrev").disabled = todayKey(new Date(y, m, 1)) <= first; // nothing older to show
+  $("#monthNext").disabled = monthsBack === 0;
+  $("#monthName").textContent = shown.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const cal = $("#cal");
   cal.innerHTML = "";
   "MTWTFSS".split("").forEach((c, i) => (mk(cal, "text", { x: cl * i + cl / 2, y: 12, "text-anchor": "middle", "font-size": 11, fill: "#8d8d88" }).textContent = c));
@@ -98,9 +107,11 @@ async function drawDay() {
 export function initHistory() {
   const sel = $("#pastDrink");
   const fill = () => { sel.innerHTML = ""; drinks().forEach((d, i) => sel.add(new Option(d.n, i))); };
-  $("#openHistory").onclick = () => { openSheet("#history"); drawHistory(); };
-  $("#rangeWeek").onclick = () => { range = "w"; $("#rangeWeek").classList.add("on"); $("#rangeMonth").classList.remove("on"); drawHistory(); };
-  $("#rangeMonth").onclick = () => { range = "m"; $("#rangeMonth").classList.add("on"); $("#rangeWeek").classList.remove("on"); drawHistory(); };
+  $("#openHistory").onclick = () => { monthsBack = 0; openSheet("#history"); drawHistory(true); };
+  $("#monthPrev").onclick = () => { monthsBack++; haptic("tick"); drawHistory(); };
+  $("#monthNext").onclick = () => { if (monthsBack) monthsBack--; haptic("tick"); drawHistory(); };
+  $("#rangeWeek").onclick = () => { range = "w"; $("#rangeWeek").classList.add("on"); $("#rangeMonth").classList.remove("on"); drawHistory(true); };
+  $("#rangeMonth").onclick = () => { range = "m"; $("#rangeMonth").classList.add("on"); $("#rangeWeek").classList.remove("on"); drawHistory(true); };
   $("#pastAdd").onclick = async () => {
     const ml = +$("#pastMl").value, d = drinks()[+sel.value] || drinks()[0];
     const [hh, mm] = ($("#pastTime").value || "12:00").split(":").map(Number);

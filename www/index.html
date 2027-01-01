@@ -71,7 +71,11 @@
     <div class="row"><button class="btn sm on" id="rangeWeek">Week</button><button class="btn sm" id="rangeMonth">Month</button></div>
     <svg id="chart" viewBox="0 0 360 205" role="img" aria-label="Daily intake chart"></svg>
     <p class="note" id="summary"></p>
-    <b class="dot" id="monthName" style="font-size:20px"></b>
+    <div class="month">
+      <button class="btn sm pill" id="monthPrev" aria-label="Previous month">‹</button>
+      <b class="dot" id="monthName"></b>
+      <button class="btn sm pill" id="monthNext" aria-label="Next month">›</button>
+    </div>
     <svg id="cal" viewBox="0 0 360 260" role="img" aria-label="Month calendar. Tap a day to see or edit it."></svg>
     <p class="note">Tap a day to see its drinks, remove one, or add one you forgot.</p>
   </div>

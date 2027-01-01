@@ -1,6 +1,6 @@
 // Shoreline's home screen and start-up.
 import { store, todayKey, newId, migrateOldVersion } from "./store.js";
-import { state, drinks, currentGoal, onRender, render, reload, saveProfile, syncGoal, $, $$ } from "./state.js";
+import { state, drinks, currentGoal, onRender, render, reload, saveProfile, syncGoal, reduceMotion, $, $$ } from "./state.js";
 import { effective, caffeine, caffeineCap, adjFromChecks, activeCaffeine } from "./goal.js";
 import { rollTo } from "./rolling.js";
 import { initRing, setRing } from "./ring.js";
@@ -13,6 +13,21 @@ import { startWelcome } from "./welcome.js";
 import { updateWeather } from "./weather.js";
 
 let cleared = null; // what "hold to clear" removed, so Restore can bring it back
+
+/** Opens or closes the Bottle and Custom rows smoothly instead of making the page jump. */
+function fold(el, show) {
+  el.getAnimations().forEach((a) => a.cancel());
+  delete el.dataset.closing;
+  if (reduceMotion) { el.hidden = !show; return; }
+  el.hidden = false;
+  // -18px cancels the column gap, so nothing jumps at either end
+  const shut = { height: "0px", opacity: 0, marginTop: "-18px", paddingTop: 0, paddingBottom: 0, borderTopWidth: 0, borderBottomWidth: 0, overflow: "hidden" };
+  const open = { height: `${el.offsetHeight}px`, opacity: 1, overflow: "hidden" };
+  if (!show) el.dataset.closing = "1";
+  const a = el.animate(show ? [shut, open] : [open, shut], { duration: 240, easing: "cubic-bezier(.3,.7,.3,1)", fill: show ? "none" : "forwards" });
+  if (!show) a.onfinish = () => { el.hidden = true; delete el.dataset.closing; a.cancel(); };
+}
+const isShut = (el) => el.hidden || !!el.dataset.closing;
 
 // --- Drawing the home screen ------------------------------------------------------------
 
@@ -52,7 +67,7 @@ function drawHome() {
     const custom = document.createElement("button");
     custom.className = "btn";
     custom.textContent = "Custom";
-    custom.onclick = () => { const r = $("#customRow"); r.hidden = !r.hidden; if (!r.hidden) $("#customMl").focus(); };
+    custom.onclick = () => { const r = $("#customRow"), show = isShut(r); fold(r, show); if (show) $("#customMl").focus({ preventScroll: true }); };
     cups.appendChild(custom);
   }
   $("#bottleOpen").hidden = !(p.bottle > 0);
@@ -149,9 +164,9 @@ function wireHome() {
   const slider = $("#bottleSlider");
   const showAmount = () => { $("#bottleAmount").textContent = `${slider.value} ml`; };
   $("#bottleOpen").onclick = () => {
-    const r = $("#bottleRow");
-    r.hidden = !r.hidden;
-    if (!r.hidden) { slider.max = state.profile.bottle; slider.value = Math.round(state.profile.bottle / 2 / 25) * 25; showAmount(); }
+    const r = $("#bottleRow"), show = isShut(r);
+    if (show) { slider.max = state.profile.bottle; slider.value = Math.round(state.profile.bottle / 2 / 25) * 25; showAmount(); }
+    fold(r, show);
   };
   slider.oninput = () => { showAmount(); haptic("tick"); };
   $$("[data-part]").forEach((b) => (b.onclick = () => {
@@ -160,14 +175,14 @@ function wireHome() {
   }));
   $("#bottleAdd").onclick = () => {
     const v = +slider.value;
-    if (v > 0) { add(v); $("#bottleRow").hidden = true; }
+    if (v > 0) { add(v); fold($("#bottleRow"), false); }
   };
 
   // Undo: tap to undo, hold to clear the day (and tap again to restore)
   const u = $("#undo");
   let holdTimer = 0, held = false;
-  u.onpointerdown = () => { held = false; u.classList.add("glow"); holdTimer = setTimeout(() => { held = true; clearToday(); }, 700); };
-  const release = () => { clearTimeout(holdTimer); u.classList.remove("glow"); };
+  u.onpointerdown = () => { held = false; u.classList.add("glow"); if (state.entries.length) u.classList.add("holding"); holdTimer = setTimeout(() => { held = true; clearToday(); }, 700); };
+  const release = () => { clearTimeout(holdTimer); u.classList.remove("glow", "holding"); };
   u.onpointerup = u.onpointerleave = u.onpointercancel = release;
   u.oncontextmenu = (e) => e.preventDefault();
   u.onclick = () => { if (held) { held = false; return; } undo(); };

@@ -28,6 +28,7 @@ export function startWelcome(done) {
     if (step < steps().length - 1) { step++; show(); return; }
     saveProfile({ onboarded: true });
     el.hidden = true;
+    dispatchEvent(new Event("uncovered"));
     done();
   };
   $("#welcomeNotif").onclick = async () => {
